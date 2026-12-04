@@ -552,7 +552,7 @@ def open_db(path: Path | str = DB_PATH, readonly: bool = False) -> sqlite3.Conne
         conn.row_factory = sqlite3.Row
         return conn
     if readonly:
-        conn = sqlite3.connect(f"file:{path}?mode=ro", uri=True, timeout=10)
+        conn = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=10)
     else:
         ensure_dir(path)
         conn = sqlite3.connect(str(path), timeout=10)
@@ -658,7 +658,7 @@ def restore(backup_path, db_path=None, reason: str = "pre-restore") -> Path:
             conn.close()
     ensure_dir(target)
     dest = sqlite3.connect(str(target))
-    src = sqlite3.connect(f"file:{backup_path}?mode=ro", uri=True)
+    src = sqlite3.connect(f"{backup_path.resolve().as_uri()}?mode=ro", uri=True)
     try:
         src.backup(dest)
     finally:

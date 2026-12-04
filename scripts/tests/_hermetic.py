@@ -29,6 +29,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+from urllib.request import url2pathname
 from pathlib import Path
 
 # Frozen from the real home directory at import, deliberately *not* from ``qcut_db.DB_PATH``:
@@ -67,7 +68,10 @@ def _real_target(database: str) -> Path | None:
     """
     text = str(database)
     if text.startswith("file:"):
-        text = text[5:].split("?", 1)[0]
+        if text.startswith("file://"):
+            text = url2pathname(text[7:].split("?", 1)[0])
+        else:
+            text = text[5:].split("?", 1)[0]
     if not text or text == ":memory:":
         return None
     try:
@@ -80,7 +84,10 @@ def _real_target(database: str) -> Path | None:
 def _under(path, root: Path) -> bool:
     text = str(path)
     if text.startswith("file:"):
-        text = text[5:].split("?", 1)[0]
+        if text.startswith("file://"):
+            text = url2pathname(text[7:].split("?", 1)[0])
+        else:
+            text = text[5:].split("?", 1)[0]
     try:
         Path(text).expanduser().resolve().relative_to(root.resolve())
     except (OSError, ValueError, TypeError):
@@ -115,7 +122,7 @@ def _names_an_entry_point(token: str) -> bool:
     base = text.rsplit("/", 1)[-1]
     if any(base == f"{stem}.py" for stem in ENTRY_POINTS if "/" not in stem):
         return True
-    return text == "bin/qcut" or text.endswith("/bin/qcut")
+    return base in ("qcut", "qcut.cmd", "qcut-launch.py")
 
 
 def _script_being_run(command) -> str | None:
@@ -132,7 +139,7 @@ def _script_being_run(command) -> str | None:
     parts = [str(part) for part in command]
     if not parts:
         return None
-    program = os.path.basename(parts[0])
+    program = os.path.basename(parts[0]).lower().removesuffix(".exe")
     args = parts[1:]
     if program in _SHELLS:
         if any(arg in ("-n", "--noexec", "-c") for arg in args):
@@ -216,7 +223,7 @@ def _hook(event: str, args: tuple) -> None:
         if isinstance(command, (list, tuple)):
             argv = [str(part) for part in command]
         else:
-            argv = [str(command)] if command else []
+            argv = [a or b for a, b in re.findall(r'"([^"]*)"|(\S+)', command)] if command else []
         if not argv:
             argv = [str(executable)]
         if _script_being_run(argv) is None:

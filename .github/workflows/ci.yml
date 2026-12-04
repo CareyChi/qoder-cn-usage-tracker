@@ -3,6 +3,7 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,7 +14,9 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: '1'
     strategy:
       fail-fast: false
       matrix:
@@ -23,6 +26,7 @@ jobs:
         # venv that install.sh creates is 3.13 — a middle version, which is
         # exactly why pinning it here would prove nothing about either end.
         python-version: ["3.11", "3.14"]
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -33,10 +37,53 @@ jobs:
           python-version: ${{ matrix.python-version }}
 
       - name: Install dependencies
-        run: python3 -m pip install -r requirements.txt
+        run: python -m pip install -r requirements.txt
 
       - name: Run tests
-        run: python3 -m unittest discover -s scripts/tests
-      - run: python3 scripts/check_language.py
+        run: python -m unittest discover -s scripts/tests
+      - run: python scripts/check_language.py
       - name: Standards block matches the lock
-        run: python3 scripts/render_standards.py --verify-lock .
+        run: python scripts/render_standards.py --verify-lock .
+      - name: Windows launcher smoke test
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $env:QCUT_VENV = (Get-Command python.exe).Source
+          $env:QCUT_QODER_DIR = Join-Path $env:RUNNER_TEMP 'qcut-test-source'
+          $env:QCUT_DB = Join-Path $env:RUNNER_TEMP 'qcut test #1\usage.db'
+          $env:QCUT_CONFIG = Join-Path $env:RUNNER_TEMP 'qcut-test-config.toml'
+          New-Item -ItemType Directory -Force -Path $env:QCUT_QODER_DIR | Out-Null
+          & .\bin\qcut.cmd sync
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\bin\qcut.cmd stats
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & .\bin\qcut.cmd env
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  release:
+    needs: test
+    if: github.repository == 'CareyChi/qoder-cn-usage-tracker' && github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Publish versioned Windows distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python -c 'import tomllib; print(tomllib.load(open("pyproject.toml", "rb"))["project"]["version"])')
+          tag="v$version"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already published"
+            exit 0
+          fi
+          archive="qoder-cn-usage-tracker-$tag-windows.zip"
+          git archive --format=zip --prefix=qoder-cn-usage-tracker/ --output="$archive" HEAD
+          gh release create "$tag" "$archive" --target "$GITHUB_SHA" --title "$tag" --notes "Windows and Linux support. Extract the Windows ZIP, run install.ps1 with PowerShell, then run qcut sync and qcut. Python 3.11–3.14 required; see README for token capture setup."

@@ -12,6 +12,7 @@ import json
 import os
 import types
 import unittest
+from unittest import mock
 
 from _helpers import (TempTree, assistant, compact, load_sync, tool_result,
                       tool_use, usage)
@@ -315,13 +316,15 @@ class EntityClassificationTest(unittest.TestCase):
                          file_path="/x/plugins/agent-browser/1.3.0/SKILL.md"),
                 # <plugin>/skills/SKILL.md: the card is the plugin.
                 tool_use("c3", "Read",
-                         file_path="/x/plugins/playwright-cli/skills/SKILL.md")]),
+                         file_path="/x/plugins/playwright-cli/skills/SKILL.md"),
+                tool_use("c4", "Read",
+                         file_path=r"C:\Users\demo\.agents\skills\windows-skill\SKILL.md")]),
             tool_result("r1", "c1", kind="completed"),
         ])
         self.t.sync()
         reads = {r["skill"]: r for r in self.t.rows("SELECT * FROM skill_reads")}
         self.assertEqual(set(reads),
-                         {"agent-browser", "code-review", "playwright-cli"})
+                         {"agent-browser", "code-review", "playwright-cli", "windows-skill"})
         self.assertEqual(reads["code-review"]["status"], "completed")
         self.assertEqual(reads["code-review"]["duration_ms"], 5000)
         self.assertEqual(self.t.rows("SELECT * FROM skill_usage"), [])
@@ -1108,9 +1111,16 @@ class CrashSafetyTest(unittest.TestCase):
             assistant("s1", "m1", usage=usage(input_tokens=1))])
         bad = self.t.write("projects/-work-demo/bad.jsonl", [
             assistant("s2", "m2", usage=usage(input_tokens=2))])
-        os.chmod(bad, 0)
-        self.addCleanup(os.chmod, bad, 0o644)
-        summary = self.t.sync()
+        sync = load_sync()
+        index_file = sync.index_file
+
+        def deny_one(conn, path, *args):
+            if path == bad:
+                raise PermissionError(path)
+            return index_file(conn, path, *args)
+
+        with mock.patch.object(sync, "index_file", side_effect=deny_one):
+            summary = self.t.sync()
         self.assertGreaterEqual(summary["files"], 2,
                                 "the run did not reach the file list")
         self.assertEqual(self.t.one("SELECT COUNT(*) c FROM model_calls")["c"], 1,
@@ -1126,13 +1136,13 @@ class CrashSafetyTest(unittest.TestCase):
         """
         bad = self.t.write("projects/-work-demo/bad.jsonl", [
             assistant("s2", "m2", usage=usage(input_tokens=2))])
-        os.chmod(bad, 0)
-        self.t.sync()
+        sync = load_sync()
+        with mock.patch.object(sync, "index_file", side_effect=PermissionError(bad)):
+            self.t.sync()
         self.assertIsNone(self.t.one(
             "SELECT 1 x FROM sync_state WHERE file_path = ?", (str(bad),)))
         self.assertEqual(
             self.t.one("SELECT COUNT(*) c FROM model_calls")["c"], 0)
-        os.chmod(bad, 0o644)
         self.t.sync()
         self.assertEqual(
             self.t.one("SELECT COUNT(*) c FROM model_calls")["c"], 1,

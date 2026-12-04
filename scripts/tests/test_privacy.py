@@ -26,7 +26,7 @@ from _helpers import SCRIPTS, TempTree, assistant, tool_use, usage
 import qcut_db as db
 import _hermetic  # noqa: E402,F401 -- tripwire: the suite must never open the real database
 
-PRODUCTION_SCRIPTS = ("qcut_db.py", "qcut-sync.py", "qcut-stats.py", "qcut-tui.py")
+PRODUCTION_SCRIPTS = ("qcut_db.py", "qcut-sync.py", "qcut-stats.py", "qcut-tui.py", "qcut-launch.py")
 
 #: The entire import surface of each production script, read off the file itself.
 #: This is an allowlist, not a denylist, and the difference is the point: a
@@ -35,6 +35,7 @@ PRODUCTION_SCRIPTS = ("qcut_db.py", "qcut-sync.py", "qcut-stats.py", "qcut-tui.p
 #: import the guard has never heard of fails, which is the only way to say
 #: "nothing leaves the machine" about a module nobody has forbidden.
 MODULE_ALLOWLIST = {
+    "qcut-launch.py": frozenset({"os", "runpy", "sys", "pathlib"}),
     "qcut_db.py": frozenset({
         "__future__", "datetime", "importlib.util", "os", "pathlib", "re",
         "sqlite3", "sys", "tomllib", "typing"}),
@@ -85,6 +86,7 @@ FORBIDDEN_CALLS = frozenset({
 #: `load_sync` reads the sibling parser by path so `qcut` needs no installed
 #: package, and it is the one place the file's own name is not enough.
 DYNAMIC_LOADERS = {
+    "qcut-launch.py": frozenset(),
     "qcut_db.py": frozenset({"spec_from_file_location", "module_from_spec",
                              "exec_module"}),
     "qcut-sync.py": frozenset(),

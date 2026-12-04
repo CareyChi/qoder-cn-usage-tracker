@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import shutil
+import sys
 import subprocess
 import tempfile
 import unittest
@@ -17,7 +18,7 @@ from pathlib import Path
 import _hermetic  # noqa: E402,F401 -- tripwire: the suite must never open the real database
 
 REPO = Path(__file__).resolve().parent.parent.parent
-QCUT = REPO / "bin" / "qcut"
+QCUT = REPO / "bin" / ("qcut.cmd" if os.name == "nt" else "qcut")
 
 
 def make_stub_scripts(dirpath: Path) -> Path:
@@ -45,13 +46,16 @@ class DispatcherTest(unittest.TestCase):
             QCUT_QODER_DIR=str(self.dir / "qoder-cn"),
             # An absolute path on purpose: the launcher's ``-x`` test does no
             # PATH lookup, so a bare ``python3`` is correctly refused.
-            QCUT_VENV=shutil.which("python3"),
+            QCUT_VENV=sys.executable,
         )
         (self.dir / "qoder-cn").mkdir(exist_ok=True)
 
-    def run_qcut(self, *args, env=None):
+    def run_qcut(self, *args, env=None, launcher=QCUT):
+        command = [str(launcher), *args]
+        if os.name != "nt":
+            command.insert(0, "bash")
         return subprocess.run(
-            ["bash", str(QCUT), *args], capture_output=True, text=True,
+            command, capture_output=True, text=True,
             env=env or self.env, timeout=30)
 
     def test_no_argument_launches_the_tui(self):
@@ -89,11 +93,10 @@ class DispatcherTest(unittest.TestCase):
         look, and must say so rather than exec a path that cannot exist."""
         lone = self.dir / "lone" / "bin"
         lone.mkdir(parents=True)
-        shutil.copy(QCUT, lone / "qcut")
+        shutil.copy(QCUT, lone / QCUT.name)
         broken = dict(self.env)
         broken.pop("QCUT_SCRIPTS", None)
-        out = subprocess.run(["bash", str(lone / "qcut"), "stats"],
-                             capture_output=True, text=True, env=broken, timeout=30)
+        out = self.run_qcut("stats", env=broken, launcher=lone / QCUT.name)
         self.assertNotEqual(out.returncode, 0)
         self.assertIn("no scripts directory found", out.stderr)
         self.assertNotIn("Traceback", out.stderr)
@@ -106,9 +109,12 @@ class DispatcherTest(unittest.TestCase):
         self.assertIn("neither a venv dir nor an executable", out.stderr)
 
     def test_a_venv_binary_is_honoured(self):
-        env = dict(self.env, QCUT_VENV=shutil.which("python3"))
+        env = dict(self.env, QCUT_VENV=sys.executable)
         out = self.run_qcut("stats", env=env)
         self.assertIn("RAN qcut-stats.py stats", out.stdout)
+        with self.subTest("arguments containing spaces"):
+            out = self.run_qcut("show", "project", "a path with spaces")
+            self.assertIn("RAN qcut-stats.py show project a path with spaces", out.stdout)
 
 
 if __name__ == "__main__":

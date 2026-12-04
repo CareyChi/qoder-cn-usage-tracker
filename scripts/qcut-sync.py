@@ -606,7 +606,7 @@ def _skill_read_name(path) -> str | None:
     """
     if not isinstance(path, str) or not path:
         return None
-    p = PurePosixPath(path)
+    p = PurePosixPath(path.replace("\\", "/"))
     if p.name != "SKILL.md":
         return None
     parts = p.parts

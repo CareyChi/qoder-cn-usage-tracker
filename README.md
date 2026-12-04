@@ -7,7 +7,7 @@
 ![SQLite](https://img.shields.io/badge/storage-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Textual](https://img.shields.io/badge/TUI-Textual-ff69b4?logo=terminal&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=black)
+![Platform: Linux and Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey)
 
 **What it is** — A passive tracker for the [Qoder CN CLI](https://qoder.com.cn), **modeled on `cbut`** (the sibling [codebuddy-usage-tracker](https://github.com/SHADE-glitch/codebuddy-usage-tracker)): an eight-tab TUI and headless reports over every tool, skill, subagent, plugin, MCP server and model you use, plus the tokens and credits each one cost. It reads Qoder's files only and writes only its own local index.
 
@@ -17,7 +17,7 @@
 
 <p align="center"><em><b>In the clip:</b> the board opens on the dashboard, then steps through Tools, Skills, Agents, Plugins, MCP, Tokens and Usage; on Skills, <code>Enter</code> opens the row it is on and <code>Esc</code> returns. <b>What it shows:</b> the window over one index — requests and credits, token and cache totals, the model and tool leaders, and each skill’s calls, pass rate and last use. The index behind it is synthetic, seeded for the clip.</em></p>
 
-**How to run** — `./install.sh`, then `qcut sync`.
+**How to run** — `./install.sh` on Linux or `install.ps1` on Windows, then `qcut sync`.
 
 **Where to look** — See [AGENTS.md](AGENTS.md) and [MAINTENANCE.md](MAINTENANCE.md).
 
@@ -128,6 +128,15 @@ Qoder CN's CLI reads one environment variable when **it** starts:
 ```bash
 export QODERCN_EXPOSE_TOKEN_USAGE=1
 ```
+
+On Windows, run this in PowerShell to persist the setting for the current user:
+
+```powershell
+[Environment]::SetEnvironmentVariable("QODERCN_EXPOSE_TOKEN_USAGE", "1", "User")
+$env:QODERCN_EXPOSE_TOKEN_USAGE = "1"
+```
+
+Restart any running Qoder CN CLI processes before recording new sessions.
 
 - **Set it before the CLI starts.** The value is read by the Qoder CN CLI process,
   not by qcut: put the line in your shell profile and open a new terminal. Setting it
@@ -256,12 +265,14 @@ the screen's own `escape`/`q` Back remains.
 
 | | |
 |---|---|
-| 🐧 OS | Linux — developed and verified on Ubuntu; other distributions **unverified** |
+| 🐧 OS | Linux and Windows (native PowerShell / Command Prompt; no WSL required) |
 | 🐾 Qoder CN | the **CLI**, verified against version `1.1.75` (2026-10-21) and the transcripts on this machine (which still carry `1.1.57` sessions); the schema is read from the files, not from a version number |
 | 🐍 Python | 3.11 — 3.14, both ends measured green (CI runs them). Headless commands need only the stdlib; the TUI needs `textual` |
-| 🖥️ `textual` | only for the interactive TUI (installed by `install.sh`) |
+| 🖥️ `textual` | only for the interactive TUI (installed by `install.sh` or `install.ps1`) |
 
 ## 🚀 Install
+
+On Linux:
 
 ```bash
 cd qoder-cn-usage-tracker
@@ -269,6 +280,16 @@ cd qoder-cn-usage-tracker
 qcut sync             # build the index from your existing Qoder CN transcripts
 qcut                  # launch the TUI
 ```
+
+On Windows, download and extract the [Windows release ZIP](https://github.com/CareyChi/qoder-cn-usage-tracker/releases/latest) into a permanent directory (install Python 3.11–3.14 first), or use a checkout. In PowerShell:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+.\bin\qcut.cmd sync
+.\bin\qcut.cmd
+```
+
+The installer creates a local venv, adds the repository's `bin` directory to the user PATH, and registers daily sync unless `-NoTimer` is supplied. In a new PowerShell or Command Prompt window, use `qcut` directly. The transcript, database and config paths remain relative to the Windows user profile (`%USERPROFILE%\.qoder-cn`, `%USERPROFILE%\.local\share\qoder-cn-usage-tracker\usage.db`, and `%USERPROFILE%\.config\qcut\config.toml`). All existing path overrides remain available.
 
 > **Upgrading an existing index?** Schema v4 adds `skill_reads` (direct `SKILL.md` reads) and releases the sync cursor, so the next `qcut sync` re-reads the transcripts and backfills them. Schema v3 repairs v2's command, skill-name and direct-MCP rows in place the first time the index is opened. The v2 agent-run links (`parent_call_id`, `agent_id`) still backfill only from a full read, so run **`qcut sync --full` once** after upgrading from an older index; it snapshots the old one first. Fresh installs need no extra step.
 
@@ -293,6 +314,8 @@ systemctl --user enable --now qcut-sync.timer
 
 `Persistent=true` catches up a run missed while the machine was off, the wake-up
 is jittered by up to 15 minutes, and the service runs at `Nice=10`.
+
+On Windows, the `qcut-sync` Task Scheduler task runs daily at 03:00 for the signed-in user, with missed starts enabled. Inspect it with `Get-ScheduledTask -TaskName qcut-sync`.
 
 ## 🧭 Usage
 
@@ -395,7 +418,7 @@ this repository reaches the network.
 | `test_conventions.py` | 10 | the dimension-A root layer is present at the root, AGENTS.md names its dimension in one line instead of quoting the standard's body, and no runtime state the ignore list covers is tracked |
 
 GitHub Actions runs that same discovery command on every push and pull request
-against **Python 3.11 and 3.14** — the floor `pyproject.toml` declares and the
+on Linux and Windows against **Python 3.11 and 3.14** — the floor `pyproject.toml` declares and the
 highest version measured green here. Both ends are covered because the local venv
 is 3.13, a middle version that speaks for neither.
 
@@ -404,6 +427,8 @@ is 3.13, a middle version that speaks for neither.
 | Path | What it is |
 |---|---|
 | `bin/qcut` | bash entry point. Bash on purpose: it must still print a useful error when the TUI venv is missing or broken, so it cannot depend on Python |
+| `bin/qcut.cmd`, `scripts/qcut-launch.py` | native Windows command entry point |
+| `install.ps1` | Windows installer, PATH registration and scheduled sync |
 | `install.sh` | creates the venv (`uv` when available) and symlinks `~/.local/bin/qcut` |
 | `scripts/qcut_db.py` | SQLite schema and the query helpers every entry point shares |
 | `scripts/qcut-sync.py` | transcript parser and incremental indexer (`--full`, `--quiet`) |
@@ -445,11 +470,11 @@ Both paths are overridable for a sandboxed install: `QCUT_SCRIPTS` and
   (`Today`, `1d`, `7d`, `14d`, `30d`, `All time`); the Select's extra 2- and 3-day
   ranges stay in the Select and are still expressible through the calendar. A picked
   range belongs to the active tab, and Plugins stays all-time.
-- 🔄 Sync runs daily via the systemd timer installed by `install.sh` (or manually); there is no live hook.
+- 🔄 Sync runs daily via the systemd timer (Linux) or Task Scheduler (Windows), or manually; there is no live hook.
 
 ## 🧹 Uninstall
 
-`qcut` touches exactly three places outside the repository, and removing them
+On Linux, `qcut` touches three installation locations outside the repository, and removing them
 leaves nothing behind:
 
 ```bash
@@ -459,6 +484,14 @@ systemctl --user daemon-reload
 rm -f ~/.local/bin/qcut                                            # the symlink install.sh made
 rm -rf ~/.local/share/qoder-cn-usage-tracker                       # the SQLite index
 ```
+
+On Windows, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+```
+
+This removes the task and PATH entry but preserves your index. Delete `$HOME\.local\share\qoder-cn-usage-tracker` and (if used) `$HOME\.config\qcut` manually if you also want to remove the tracker data and config.
 
 Deleting the repository directory (with its `.venv`) finishes it. Qoder's own
 files were only ever read, so there is nothing to restore there. 🗑️

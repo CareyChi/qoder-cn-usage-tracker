@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qoder-cn-usage-tracker"
-version = "0.1.0"
+version = "0.2.0"
 description = "Passive usage tracker for Qoder CN: parses its own session transcripts into a local SQLite index, shown in an eight-tab Textual TUI."
 readme = "README.md"
 requires-python = ">=3.11"

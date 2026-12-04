@@ -860,7 +860,11 @@ class EnvReportTest(unittest.TestCase):
         self.assertEqual(rc, 0, err)
         self.assertIn(f"{db.TOKEN_ENV_NAME}: not set", out)
         self.assertNotIn("coverage", out.lower())
-        self.assertIn(f"export {db.TOKEN_ENV_NAME}=1", out)
+        if os.name == "nt":
+            self.assertIn(f'SetEnvironmentVariable("{db.TOKEN_ENV_NAME}", "1", "User")', out)
+            self.assertIn(f'$env:{db.TOKEN_ENV_NAME} = "1"', out)
+        else:
+            self.assertIn(f"export {db.TOKEN_ENV_NAME}=1", out)
         self.assertIn("does not edit shell profiles", out)
         self.assertIn("cannot be recovered", " ".join(out.split()))
 

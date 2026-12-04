@@ -240,7 +240,7 @@ accordingly. The headless
 CLI is read-only except for its explicit maintenance subcommands (`backup`,
 `restore`, `vacuum`, `format --write`).
 
-`bin/qcut` is a bash dispatcher. **It is bash on purpose**: it must still run and
+`bin/qcut.cmd` and `scripts/qcut-launch.py` are the native Windows dispatchers. `install.ps1` installs their venv and optional scheduled task. `bin/qcut` is a bash dispatcher. **It is bash on purpose**: it must still run and
 print a useful error when the TUI venv is missing or broken, so it cannot depend
 on any Python. `--help` is answered before the venv is resolved, for the same
 reason.
@@ -319,7 +319,7 @@ rather than assuming those two speak for all of them.
 ## Release / version
 
 The project's version lives in `pyproject.toml` (`[project].version`) and nowhere else; it is
-currently `0.1.0`. Bump it in that one file when a release is cut — the READMEs and `CHANGELOG.md`
+the release's source of truth. Bump it in that one file when a release is cut — the READMEs and `CHANGELOG.md`
 describe behaviour and do not carry a version to keep in sync. There is no PyPI publish step: the
 tool runs from a checkout, so the version only needs to move when a documented change ships.
 

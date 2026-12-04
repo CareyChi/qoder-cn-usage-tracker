@@ -28,7 +28,7 @@ import _hermetic  # noqa: E402,F401 -- tripwire: the suite must never open the r
 
 ROOT = Path(__file__).resolve().parents[2]
 
-CODE_PATHS = ["bin/qcut", "scripts/qcut_db.py", "scripts/qcut-sync.py",
+CODE_PATHS = ["bin/qcut", "bin/qcut.cmd", "scripts/qcut-launch.py", "scripts/qcut_db.py", "scripts/qcut-sync.py",
               "scripts/qcut-tui.py", "scripts/qcut-stats.py"]
 EXCLUDED_SUBJECT = re.compile(r"^feat(\([^)]*\))?!?:")
 KINDS = {"fix", "perf", "taste", "guard", "revert", "chore"}

@@ -652,9 +652,14 @@ def cmd_env(conn, args):
         print()
     if value != "1":
         print("To capture real tokens on future Qoder CN CLI calls, add this line")
-        print("to your shell profile, then open a new terminal:")
+        print("before starting Qoder CN CLI, then open a new terminal:")
         print()
-        print(f"    export {db.TOKEN_ENV_NAME}=1")
+        if os.name == "nt":
+            print(f'    [Environment]::SetEnvironmentVariable("{db.TOKEN_ENV_NAME}", "1", "User")')
+            print(f'    $env:{db.TOKEN_ENV_NAME} = "1"')
+            print(f"    set {db.TOKEN_ENV_NAME}=1  (Command Prompt)")
+        else:
+            print(f"    export {db.TOKEN_ENV_NAME}=1")
         print()
         print("qcut does not edit shell profiles: the variable must be present when")
         print("the CLI starts, not when qcut runs.")

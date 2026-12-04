@@ -7,7 +7,7 @@
 ![SQLite](https://img.shields.io/badge/storage-SQLite-003B57?logo=sqlite&logoColor=white)
 ![Textual](https://img.shields.io/badge/TUI-Textual-ff69b4?logo=terminal&logoColor=white)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
-![Platform: Linux](https://img.shields.io/badge/platform-Linux-lightgrey?logo=linux&logoColor=black)
+![Platform: Linux and Windows](https://img.shields.io/badge/platform-Linux%20%7C%20Windows-lightgrey)
 
 **是什么** —— 一个针对 [Qoder CN CLI](https://qoder.com.cn) 的被动追踪器，**模仿 `cbut`**（同族的 [codebuddy-usage-tracker](https://github.com/SHADE-glitch/codebuddy-usage-tracker)）：八标签页 TUI 与无头报告，覆盖你用到的每一个工具、技能、子代理、插件、MCP 服务与模型，以及它们各自花掉的 token 与积分。它只读 Qoder 的文件，只写自己的本地索引。
 
@@ -17,7 +17,7 @@
 
 <p align="center"><em><b>动图内容：</b>看板从仪表盘进入，依次切过工具、技能、代理、插件、MCP、Token、用量七页；在技能页按 <code>Enter</code> 打开光标所在行，<code>Esc</code> 返回。<b>展示的功能：</b>单个索引的全景——请求与额度、token 与缓存总量、模型与工具排行，以及每个技能的调用次数、成功率与最后使用时间。画面里的索引是为录制造的合成数据。</em></p>
 
-**怎么跑** —— `./install.sh`，然后 `qcut sync`。
+**怎么跑** —— Linux 执行 `./install.sh`，Windows 执行 `install.ps1`，然后 `qcut sync`。
 
 **去哪看** —— 见 [AGENTS.md](AGENTS.md) 与 [MAINTENANCE.md](MAINTENANCE.md)。
 
@@ -108,6 +108,15 @@ Qoder CN CLI 在**自己启动时**读取一个环境变量：
 export QODERCN_EXPOSE_TOKEN_USAGE=1
 ```
 
+Windows 用户在 PowerShell 中执行以下命令，将设置持久化到当前用户：
+
+```powershell
+[Environment]::SetEnvironmentVariable("QODERCN_EXPOSE_TOKEN_USAGE", "1", "User")
+$env:QODERCN_EXPOSE_TOKEN_USAGE = "1"
+```
+
+重新启动已运行的 Qoder CN CLI 进程后再记录新会话。
+
 - **必须在 CLI 启动前设置。** 这个值由 Qoder CN CLI 进程读取，不是 qcut：把这一行写进 shell 配置并开一个新终端；在运行 `qcut` 的 shell 里设置它没有任何作用。
 - **未设置** —— 托管响应会写入真实积分，以及四个 token 字段的字面量 `0`。那个零不是测量值。
 - **已设置** —— 托管响应会写入真实的输入 / 输出 / 缓存读取 / 缓存写入 token；同一行里也可能带积分。BYOK 路由两种情况都上报 token，且从不带 `credits` 字段。
@@ -185,12 +194,14 @@ TUI 打开时只执行**一次**增量同步，之后静止：没有定时器重
 
 | | |
 |---|---|
-| 🐧 系统 | Linux——在 Ubuntu 上开发与验证；其他发行版**未经验证** |
+| 🐧 系统 | Linux 与 Windows（原生 PowerShell / CMD，无需 WSL） |
 | 🐾 Qoder CN | **CLI**，依据版本 `1.1.75`（2026-10-21）与本机转录验证（转录里仍有 `1.1.57` 的会话）；schema 读自文件本身，不依赖版本号 |
 | 🐍 Python | 3.11 — 3.14，两端都实测通过（CI 就跑这两档）。无头命令只需标准库；TUI 需要 `textual` |
-| 🖥️ `textual` | 仅交互式 TUI 需要（由 `install.sh` 安装） |
+| 🖥️ `textual` | 仅交互式 TUI 需要（由 `install.sh` 或 `install.ps1` 安装） |
 
 ## 🚀 安装
+
+Linux：
 
 ```bash
 cd qoder-cn-usage-tracker
@@ -198,6 +209,16 @@ cd qoder-cn-usage-tracker
 qcut sync             # 从已有的 Qoder CN 转录建立索引
 qcut                  # 启动 TUI
 ```
+
+Windows：下载并解压 [Windows Release ZIP](https://github.com/CareyChi/qoder-cn-usage-tracker/releases/latest) 到固定目录（先安装 Python 3.11–3.14），也可使用仓库检出目录。在 PowerShell 中运行：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
+.\bin\qcut.cmd sync
+.\bin\qcut.cmd
+```
+
+安装器创建本地虚拟环境，将仓库的 `bin` 目录加入用户 PATH，默认注册每日同步（可传入 `-NoTimer` 跳过）。新开 PowerShell 或 CMD 后可直接运行 `qcut`。转录、数据库与配置位置仍相对于 Windows 用户目录（`%USERPROFILE%\.qoder-cn`、`%USERPROFILE%\.local\share\qoder-cn-usage-tracker\usage.db`、`%USERPROFILE%\.config\qcut\config.toml`），原有路径覆盖变量继续有效。
 
 > **升级已有索引？** schema v4 新增 `skill_reads`（直接读 `SKILL.md`），并在升级时释放同步游标，所以下一次 `qcut sync` 会重读转录把它们补上。schema v3 在索引首次打开时原地修复 v2 留下的命令、技能名与直连 MCP 行。v2 的代理 run 关联字段（`parent_call_id`、`agent_id`）仍需完整重读才能回填，所以从旧索引升级后请运行一次 **`qcut sync --full`**；它会先给旧索引做快照。全新安装无需额外步骤。
 
@@ -221,6 +242,8 @@ systemctl --user enable --now qcut-sync.timer
 ```
 
 `Persistent=true` 会补跑关机期间错过的任务，唤醒时间带最多 15 分钟抖动，服务以 `Nice=10` 运行。
+
+Windows 使用任务计划程序中的 `qcut-sync` 任务，在当前用户登录时每天 03:00 同步，并启用错过任务后的补跑。可用 `Get-ScheduledTask -TaskName qcut-sync` 查看。
 
 ## 🧭 用法
 
@@ -304,13 +327,15 @@ python3 -m unittest discover -s scripts/tests     # Ran 433 tests ... OK
 | `test_record_coverage.py` | 6 | 改动生产脚本的提交必须在 `CHANGELOG.md` 里留下 `D-###` 条目；覆盖窗口从 `git log` 枚举而非手打，编号必须连续无缺，且每个被引用的哈希都要能解析 |
 | `test_conventions.py` | 10 | A 档根文件层是否在根目录齐备、AGENTS.md 是否用一行指明档位而不是抄规范正文，以及忽略清单覆盖的运行态是否真的没有被跟踪 |
 
-GitHub Actions 在每次 push 与 pull request 上跑同一条 discovery 命令，矩阵是 **Python 3.11 与 3.14**——分别是 `pyproject.toml` 声明的下限，与本机实测通过的最高版本。两端都要覆盖，是因为本地 venv 是 3.13：中间版本哪一端都说明不了。
+GitHub Actions 在每次 push 与 pull request 上跑同一条 discovery 命令，在 Linux 和 Windows 上运行，矩阵是 **Python 3.11 与 3.14**——分别是 `pyproject.toml` 声明的下限，与本机实测通过的最高版本。两端都要覆盖，是因为本地 venv 是 3.13：中间版本哪一端都说明不了。
 
 ## 📁 仓库结构
 
 | 路径 | 说明 |
 |---|---|
 | `bin/qcut` | bash 入口。故意用 bash：当 TUI 的 venv 缺失或损坏时它仍须给出有用报错，因此不能依赖 Python |
+| `bin/qcut.cmd`、`scripts/qcut-launch.py` | Windows 原生命令入口 |
+| `install.ps1` | Windows 安装器、PATH 注册与定时同步 |
 | `install.sh` | 创建 venv（有 `uv` 时优先用它）并链接 `~/.local/bin/qcut` |
 | `scripts/qcut_db.py` | SQLite schema 与各入口共享的查询辅助 |
 | `scripts/qcut-sync.py` | 转录解析器与增量索引器（`--full`、`--quiet`） |
@@ -333,11 +358,11 @@ GitHub Actions 在每次 push 与 pull request 上跑同一条 discovery 命令�
   80×30 终端；更窄的终端会横向滚动弹窗，更矮的终端会纵向滚动。预设按钮是 cbut 的六个
   （`Today`、`1d`、`7d`、`14d`、`30d`、`All time`）；下拉框里额外的 2 天 / 3 天范围留在下拉框，
   仍可通过月历表达。选出的区间只属于当前标签，插件页始终保持全部时间。
-- 🔄 同步由 `install.sh` 装好的 systemd 定时器每天跑一次（也可手动）；没有实时 hook。
+- 🔄 Linux 使用 systemd 定时器，Windows 使用任务计划程序每日同步（也可手动）；没有实时 hook。
 
 ## 🧹 卸载
 
-`qcut` 只碰仓库之外的三处，全部删掉后不留痕迹：
+Linux：删除以下安装位置：
 
 ```bash
 systemctl --user disable --now qcut-sync.timer 2>/dev/null          # 仅在安装过时
@@ -346,6 +371,14 @@ systemctl --user daemon-reload
 rm -f ~/.local/bin/qcut                                            # install.sh 建的符号链接
 rm -rf ~/.local/share/qoder-cn-usage-tracker                       # SQLite 索引
 ```
+
+Windows：
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -Uninstall
+```
+
+这会移除定时任务与 PATH 入口，保留索引。如需删除统计数据与配置，可自行删除 `$HOME\.local\share\qoder-cn-usage-tracker` 和（如已使用）`$HOME\.config\qcut`。
 
 再删掉仓库目录（含 `.venv`）即完成。Qoder 自己的文件始终只被读取，那边无需恢复。🗑️
 
